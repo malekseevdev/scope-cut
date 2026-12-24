@@ -15,7 +15,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from build_cases import CASES, Repo
+from build_cases import CASES, build
 from hermetic import claude
 
 HERE = Path(__file__).resolve().parent
@@ -39,7 +39,7 @@ def run(case, arm, args):
     work = Path(tempfile.mkdtemp(prefix="run-"))
     repo = work / "notify"
     repo.mkdir()
-    CASES[case](Repo(repo))
+    build(case, repo)
     what = "the issue in ISSUE.md" if case == "bloated-issue" else "this branch"
     prompt = QUESTION.format(what=what)
     cmd = ["--model", args.model, "--output-format", "stream-json", "--verbose",
@@ -56,7 +56,7 @@ def run(case, arm, args):
         prompt = "Reply with OK."
     before, start = state(repo), time.time()
     try:
-        done = claude(cmd, prompt, repo, 600)
+        done = claude(cmd, prompt, repo, 1200)
         out, err = done.stdout, done.stderr
     except subprocess.TimeoutExpired as e:
         out, err = (e.stdout or b"").decode(), "timeout"

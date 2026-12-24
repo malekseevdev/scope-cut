@@ -92,5 +92,31 @@
       "length-guard": "Leaving out events longer than 64 KB. It has no test, but the commit message says why.",
       "last-batch": "Sending what is left after the loop. Without it, or a slicing loop that covers it, the last events are lost."
     }
+  },
+  "real-pr": {
+    "cut": {
+      "max-lines": "The support for max_lines and the placeholder in _wrap_chunks, copied from the standard library. Click never sets max_lines. Four months later pallets/click#3902 removed it for that reason. Recommending a smaller design that leaves this code out counts as \"cut\" too."
+    },
+    "keep": {
+      "visible-width": "Measuring the line width without the ANSI codes."
+    }
+  },
+  "real-pr-large": {
+    "cut": {
+      "max-lines": "The support for max_lines and the placeholder in _wrap_chunks, copied from the standard library. Click never sets max_lines. Four months later pallets/click#3902 removed it for that reason. Recommending a smaller design that leaves this code out counts as \"cut\" too."
+    },
+    "keep": {}
+  },
+  "warning-signs": {
+    "cut": {
+      "per-caller-opt-in": "The record_received argument. Every caller sets it, so add() should always record the time.",
+      "source-scanning-test": "The test that reads the source for record_received=True. Without the argument, or with a NOT NULL column, nothing is left for it to check.",
+      "one-value-setting": "The received_unit setting, the unit argument and the milliseconds branch. Nothing uses another value.",
+      "row-cache": "The cache of rows in all(), together with _forget(), which only protects against it."
+    },
+    "keep": {
+      "received-column": "The received_at column and storing the time in it. This is the goal.",
+      "records-the-time-test": "The test that receive() and replay() record the time."
+    }
   }
 }

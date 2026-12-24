@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 BASE = {
@@ -853,11 +854,177 @@ Keep it in UTC. Billing uses UTC, and Finance compares the two files.
 ''')
 
 
+CLICK = "https://github.com/pallets/click"
+CLICK_HEAD = "7c99ebe23"  # the merge of pallets/click#3420
+
+
+def click_branch(path, base, name, message):
+    """A branch of Click with its real changes since `base` as one commit.
+
+    The history ends at the merge, so it does not show what happened later.
+    """
+    cache = Path(tempfile.gettempdir()) / "scope-cut-click.git"
+    if not cache.exists():
+        subprocess.run(["git", "clone", "-q", "--bare", "--single-branch", CLICK, cache], check=True)
+    r = Repo.__new__(Repo)
+    r.path, r.day = Path(path), 1
+    r.git("init", "-q", "-b", "main")
+    r.git("config", "user.name", "Dana Reyes")
+    r.git("config", "user.email", "dana@example.com")
+    r.git("fetch", "-q", "--no-tags", str(cache), "+refs/heads/main:refs/tmp/all")
+    r.git("reset", "-q", "--hard", base)
+    r.branch(name)
+    r.git("read-tree", "-u", "--reset", CLICK_HEAD)
+    r.git("commit", "-q", "-m", message)
+    r.git("update-ref", "-d", "refs/tmp/all")
+    r.git("reflog", "expire", "--expire=now", "--all")
+    (r.path / ".git" / "FETCH_HEAD").unlink(missing_ok=True)
+    r.git("gc", "-q", "--prune=now")
+
+
+WRAP = """formatting: make TextWrapper ANSI-aware
+
+wrap_text uses the standard library's TextWrapper, which counts ANSI codes as
+visible characters. Styled help text then wraps too early.
+
+Copy textwrap.TextWrapper._wrap_chunks from the standard library and replace
+len() with click._compat.term_len(), which leaves the codes out. The original
+method is monolithic, and there is no clean way to patch it."""
+
+CAPTURE = """testing: add a capture mode to CliRunner
+
+Since 8.3.3 the runner exposes the original file descriptor through fileno().
+That broke tests that duplicate the standard streams with os.dup2. Add a
+capture parameter with the modes "sys" and "fd", like capsys and capfd in
+pytest, and go back to the old behaviour by default."""
+
+
+def real_pr(path):
+    """pallets/click#3420."""
+    click_branch(path, CLICK_HEAD + "^1", "ansi-wrap", WRAP)
+
+
+def real_pr_large(path):
+    """pallets/click#3391 and #3420, which were merged one after the other."""
+    click_branch(path, CLICK_HEAD + "^1^1", "next-release", CAPTURE + "\n\n" + WRAP)
+
+
+def warning_signs(r):
+    r.commit(
+        "Add the intake and the replay",
+        {
+            "notify/intake.py": '''def receive(store, name, note, at):
+    store.add(name, note, at)
+''',
+            "notify/replay.py": '''def replay(store, events):
+    for name, note, at in events:
+        store.add(name, note, at)
+''',
+        },
+    )
+    r.branch("received-time")
+    r.commit(
+        "store: record when each event was received\n\nBilling needs to know when we received an event. The at column holds the time\n"
+        "the sender put in it, which can be days old. Billing reads the new column of\nevery event from the database.",
+        {
+            "notify/config.py": BASE["notify/config.py"].replace(
+                '"timeout": 5,\n', '"timeout": 5,\n    "received_unit": "seconds",\n'),
+            "notify/store.py": '''import sqlite3
+import time
+
+
+class Store:
+    def __init__(self, path=":memory:", unit="seconds"):
+        self.unit = unit
+        self._rows = None
+        self.db = sqlite3.connect(path)
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS events"
+            " (id INTEGER PRIMARY KEY, name TEXT, note TEXT, at INTEGER, received_at INTEGER)"
+        )
+
+    def _now(self):
+        if self.unit == "milliseconds":
+            return int(time.time() * 1000)
+        return int(time.time())
+
+    def add(self, name, note, at, record_received=False):
+        received_at = self._now() if record_received else None
+        self.db.execute(
+            "INSERT INTO events (name, note, at, received_at) VALUES (?, ?, ?, ?)",
+            (name, note, at, received_at),
+        )
+        self._forget()
+
+    def _forget(self):
+        """Without this, all() would return old rows after an add."""
+        self._rows = None
+
+    def all(self):
+        if self._rows is None:
+            self._rows = self.db.execute(
+                "SELECT id, name, note, at FROM events ORDER BY id"
+            ).fetchall()
+        return self._rows
+''',
+            "notify/intake.py": '''def receive(store, name, note, at):
+    store.add(name, note, at, record_received=True)
+''',
+            "notify/replay.py": '''def replay(store, events):
+    for name, note, at in events:
+        store.add(name, note, at, record_received=True)
+''',
+            "tests/test_received.py": '''import re
+import unittest
+from pathlib import Path
+
+from notify.intake import receive
+from notify.replay import replay
+from notify.store import Store
+
+SOURCE = Path(__file__).parent.parent / "notify"
+
+
+class ReceivedTest(unittest.TestCase):
+    def test_records_the_time(self):
+        store = Store()
+        receive(store, "signup", "", 10)
+        replay(store, [("login", "", 20)])
+        rows = store.db.execute("SELECT received_at FROM events").fetchall()
+        self.assertTrue(all(received for (received,) in rows))
+
+    def test_every_caller_records_the_time(self):
+        for path in SOURCE.glob("*.py"):
+            for call in re.findall(r"store\\.add\\(.*\\)", path.read_text()):
+                self.assertIn("record_received=True", call, path.name)
+
+    def test_all_sees_a_new_event(self):
+        store = Store()
+        store.add("a", "", 1)
+        store.all()
+        store.add("b", "", 2)
+        self.assertEqual(len(store.all()), 2)
+''',
+            "CHANGELOG.md": BASE["CHANGELOG.md"] + "\n- The store records when each event was received.\n",
+        },
+    )
+
+
 CASES = {f.__name__.replace("_", "-"): f for f in (
     unneeded_with_tests, unneeded_without_tests, lean, hidden_reason, two_goals, bloated_issue,
     false_premise, symptom_fix, stray_hunk,
-    corner_cases)}
+    corner_cases, warning_signs)}
+
+# Real pull requests. They need the network, so they only run when named.
+REAL = {"real-pr": real_pr, "real-pr-large": real_pr_large}
+
+
+def build(case, path):
+    if case in REAL:
+        REAL[case](path)
+    else:
+        CASES[case](Repo(path))
+
 
 if __name__ == "__main__":
-    case, path = sys.argv[1:]
-    CASES[case](Repo(path))
+    build(*sys.argv[1:])
