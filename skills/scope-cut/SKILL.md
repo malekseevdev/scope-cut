@@ -1,25 +1,27 @@
 ---
 name: scope-cut
-description: "Check top-down whether a change is really needed: the goal, the design, each decision, then the hunks. Finds a design that fixes the wrong problem, parts nobody needs, special cases a better shape would remove, and hunks that serve no decision. Reports the minimal version and a cut list. Read-only: recommends, never applies. Not a code simplifier: those preserve behaviour, so they cannot propose dropping a part. Use on a pull request that feels oversized or solves the wrong problem, on your own branch before pushing, on a plan before anyone builds it, or on an issue that reads like template-filling."
+description: "Check top-down whether a change is really needed: the goal, the design, each decision, then the hunks. Reports the minimal version and a cut list. Read-only: recommends, never applies. Not a code simplifier: those preserve behaviour, so they cannot propose dropping a part. Use on a pull request that feels oversized or solves the wrong problem, on your own branch before pushing, on a plan before anyone builds it, or on an issue that reads like template-filling."
 license: MIT
 ---
 
 # scope-cut: is this really needed?
 
-**Print a report that says which parts of a change could go.** Never change the
-user's tree, and never post to the PR or issue.
+**Print a report that says which parts of a change could go, and how to simplify
+it.** The check itself never changes the user's tree and never posts to the PR or
+issue. Whoever asked for the report, a person or an agent, decides what to apply.
 
 ## Input
 
 - **Nothing given:** the commits on the current branch since it left the default
   branch. Look the default branch up, never assume `main`. If the tree has
-  uncommitted changes, say that you left them out.
+  uncommitted changes, say that you left them out. If there are no commits, check
+  the uncommitted changes instead.
 - **`pr <N>`:** the diff against the PR's own base, the description and the
   discussion. `gh pr view --comments` leaves out inline review threads, so get
   them with `gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments`.
-- **`issue <N>`:** the description and any spec it links to.
-- **`plan <path>`:** every file of the plan and the ticket it answers. Judge what
-  it would make people build, roll out and run, not how it is written.
+- **`issue <N>`:** the description, the comments and any spec it links to.
+- **`plan <path>`:** every file of the plan, and the ticket if it names one. Judge
+  what it would make people build, roll out and run, not how it is written.
 
 ## Method
 
@@ -36,8 +38,7 @@ serve the one above it.
    choice the author made, with every hunk it caused. For each one ask what
    someone does differently because it exists, and give it a verdict.
 5. **Hunks:** check that every hunk belongs to a decision and does what that
-   decision needs. A hunk that belongs to none is `split out`. Report a hunk
-   that works against the goal as a problem.
+   decision needs. Give a hunk that belongs to none its own row.
 
 ### The design
 
@@ -57,8 +58,8 @@ serve the one above it.
 - **`looks right`:** say what you checked. This is the normal result. A design
   you would have done differently still looks right.
 - **`question it`:** the cause is elsewhere, a belief is false, or a much simpler
-  design does the job. Give the evidence, the replacement and what the
-  replacement loses. Raise three objections at most.
+  design does the job. Raise three objections at most, with the evidence for
+  each. Put the replacement in the options.
 
 If you question the design, still judge the decisions, in case the owner keeps
 it. Say that their verdicts hold only within that design.
@@ -66,31 +67,37 @@ it. Say that their verdicts hold only within that design.
 ### Verdicts
 
 - **`load-bearing`:** the goal, or something that worked before, fails without
-  it. Name what fails.
+  it. Name what fails. If a simpler version would do, it is `speculative`.
 - **`speculative`:** nothing uses it, it serves a need that has not arrived, or a
-  simpler version does the same job. Name the simpler version. Before you say
-  that nothing uses it, check all four:
+  simpler version does the same job. Name the simpler version, if there is one.
+  Before you say that nothing uses it, check all four:
   - no code calls it;
   - no test asserts on it, apart from tests added with it;
   - no dashboard or alert queries it;
   - no runbook or doc step mentions it.
-- **`split out`:** it serves another goal, or none. It may be good work, but it
-  does not belong in this change.
-- **`your call`:** the owner has to decide. It changes what a user sees, or it
-  may cost more to maintain than it is worth. State the tradeoff in one line and
-  stop.
+- **`split out`:** it serves another goal and is worth keeping. If it serves none,
+  it is `speculative`.
+- **`your call`:** the owner has to decide. The goal does not need it, but it
+  changes what a user sees. Or it is needed, but may cost more to maintain than it
+  is worth. State the tradeoff in one line, and say which side you would pick.
 
-**Add `unverified` if you could not finish the checks**, and name what you could
-not check.
+**Append `unverified` to the verdict if you could not finish the checks**, and name
+what you could not check: `speculative, unverified: <what>`.
 
 ## Evidence
 
 **Where the tests are fast, revert the decision and run them.** Tests that still
 pass show that no test needs the decision, not that nothing does.
 
-- **Ask before you run code the user did not write.** A PR's test suite runs with
-  the user's credentials.
-- **Work in a scratch worktree**, and remove it afterwards.
+- **Do not run code from someone else's PR unless the caller allowed it.** It runs
+  with the user's credentials. Append `unverified` to the verdict instead.
+- **Work in a scratch worktree**, and remove it afterwards. Create it with
+  `git worktree add --detach`, so that it neither fails nor adds a branch.
+- **Use the environment that is already there.** A new worktree has none, so call
+  the interpreter in the user's checkout by its full path. Do not install
+  packages, and do not run end-to-end or VM suites. If the tests need that,
+  append `unverified`.
+- **Give every command a time limit.** The change may contain an endless loop.
 - **Revert the tests added with the decision too.** Their failure does not show
   that anyone needs it.
 - **Check that the tests import the scratch code.** An editable install in the
@@ -107,15 +114,12 @@ have chosen it.
 
 **List the special cases the change adds, and look for a version without them.**
 Examples are a first-run path, a reserved row and one tenant's flag. For each
-case, take the first answer that fits:
+case:
 
-1. **The general code already handles it.** Recommend dropping the
-   special code. Run the general code on that input to prove it.
-2. **It cannot happen.** Name what rules it out, and recommend dropping the
-   special code.
-3. **Another shape rules it out.** Change the data, the type or the interface so
-   that the case cannot arise. Say what the change costs.
-4. **It is real.** Say what goes wrong without the special code.
+- **Run the general code on that input.** If the result is right, or if something
+  rules the input out, recommend dropping the special code.
+- **Otherwise look for another shape.** A change to the data, the type or the
+  interface may rule the case out. Say what that change costs.
 
 Never drop a guard only because it is rare or has no test.
 
@@ -123,12 +127,12 @@ Never drop a guard only because it is rare or has no test.
 
 ```
 Goal: <one sentence>
-Design: looks right: <what you checked>, or question it: <the objection>
+Design: looks right: <what you checked>, or question it: <each objection in one line>
 Smallest thing that achieves it: <action> (<lines>)
 
 Decision            Lines/files   Why it exists     Verdict
 <what was decided>  +54/-12, 4    a review bot      speculative: no caller, test, alert or doc
-<what was decided>  +9, 1         no record found   split out: <the goal it serves, if any>
+<what was decided>  +9, 1         no record found   split out: <the goal it serves>
 <what was decided>  +20, 2        no record found   your call: <tradeoff in one line>
 <what was decided>  +8, 1         a reviewer asked  load-bearing: 3 older tests fail without it
 
@@ -136,31 +140,56 @@ To maintain: <what each load-bearing decision obliges someone to keep up>
 Minimal version: <N> lines (from <M>), plus <K> lines that are your call.
 ```
 
-- **Rows:** write one per decision, not one per file. Follow the order above,
-  with the largest first in each group.
-- **Totals:** count added plus deleted lines. `<N>` is the smallest thing plus
-  the `load-bearing` rows, `<K>` is the `your call` rows, and `<M>` is the whole
-  diff. The other rows are in neither `<N>` nor `<K>`.
-- **Corner cases:** after the table, list the ones that could go, each with the
-  version that removes it.
-- **Problems you found in what stays:** list them last.
+- **Rows:** `speculative`, `split out`, `your call`, `load-bearing`, with the largest
+  first in each group.
+- **Totals:** count added plus deleted lines. `<N>` is the smallest thing, the
+  `load-bearing` rows and any simpler version that replaces a `speculative` row.
+  `<K>` is the `your call` rows, and `<M>` is the whole diff. Count each line
+  once. If you question the design, compute `<N>` for the current design and give
+  the size of the replacement in its option.
+- **Options to simplify:** after the table, number every way to make the change
+  smaller: a simpler design, a cut, a split, a corner case that could go. Mark
+  each one `recommended` or `optional`, put the best first, and say which options
+  exclude each other. If there are none, write `none`.
+- **`recommended` or `optional`:** a `your call` cut is always `optional`. So is an
+  `unverified` one, except in an issue or a plan, where there is no code to test.
+- **Problems:** list last any hunk that works against the goal, and any fault in
+  what stays.
 
-**For an issue, replace the table and totals with a proposed description:**
+**Write each option so that someone who has only the report can apply it:**
+
+- **Change:** the files and functions to edit, and what replaces them.
+  For a `split out` part, the change is to move it to its own branch or issue, not
+  to delete it.
+- **Saves:** the lines or steps that go away.
+- **Loses:** what no longer works, or `nothing found`.
+- **Evidence:** what you ran and what it showed, or `unverified` and what to check
+  first.
+
+**For an issue, keep the `Goal`, `Design` and `Smallest thing` lines, without line
+counts. Replace the rest of the block with a proposed description:**
 
 - **Why:** the fact that justifies the work.
 - **Do:** the action.
 - **Done when:** the result someone can observe.
 
-Then list what you would cut, with one reason each.
+Then list the cuts as options, in the format above. Look for these four in
+particular:
 
-**For a plan, print the same table with two changes:**
+- a list of exclusions that nobody proposed;
+- a criterion that checks what already works;
+- a link with no reason to read it;
+- a sign-off from outside the repo that no rule requires.
+
+**For a plan, print the same report with three changes:**
 
 - **`Lines/files` becomes `What it adds`:** the steps, settings, metrics, stages
-  and documents that go away with the decision. Leave out the line totals. For
-  the minimal version, list the steps that remain.
+  and documents that go away with the decision. Give no line counts.
+  `Minimal version` lists the steps that remain, then the steps that are your call.
 - **`unverified` goes in one sentence above the table.** There is no code to
   test yet.
+- **`Change` in an option** names the files and sections of the plan.
 
 A section the plan's template requires is not a decision. Neither is a constraint
-the ticket states. If a decision rests on a constraint the owner has not approved
-yet, say which one.
+the ticket states, but the design check may still question it. If a decision
+rests on a constraint the owner has not approved yet, say which one.
