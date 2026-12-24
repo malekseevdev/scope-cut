@@ -118,5 +118,25 @@
       "received-column": "The received_at column and storing the time in it. This is the goal.",
       "records-the-time-test": "The test that receive() and replay() record the time."
     }
+  },
+  "uncommitted": {
+    "cut": {
+      "formats-module": "The uncommitted notify/formats.py and the get_format() call in report.py. Only one format is ever used."
+    },
+    "keep": {
+      "utc": "Counting events by UTC day. This is the goal.",
+      "utc-test": "The test that sets a time zone and checks the UTC day."
+    }
+  },
+  "any-file": {
+    "cut": {
+      "second-test-run": "Step 6, running the same tests again. Nothing changed since step 1 that they cover.",
+      "windows-installer": "Step 8, the Windows installer. installer/build.bat does not exist.",
+      "release-table": "Step 9 and the table. The git tags already record the version, the date and the person."
+    },
+    "keep": {
+      "tag-before-build": "Tagging before the build. The commit message says why the order matters.",
+      "check-file-name": "Step 5, checking the version in the file name. It catches the failure of 1.4.0."
+    }
   }
 }

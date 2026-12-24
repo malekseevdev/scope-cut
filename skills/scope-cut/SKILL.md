@@ -12,16 +12,19 @@ issue. Whoever asked for the report, a person or an agent, decides what to apply
 
 ## Input
 
-- **Nothing given:** the commits on the current branch since it left the default
-  branch. Look the default branch up, never assume `main`. If the tree has
-  uncommitted changes, say that you left them out. If there are no commits, check
-  the uncommitted changes instead.
-- **`pr <N>`:** the diff against the PR's own base, the description and the
-  discussion. `gh pr view --comments` leaves out inline review threads, so get
-  them with `gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments`.
+- **Nothing given:** everything on the current branch since it left the default
+  branch, or since the base the caller names. Look the default branch up, never
+  assume `main`. Include uncommitted and untracked files, and say which parts of
+  the report are about them.
+- **`pr <N>` or `mr <N>`:** the diff against its own base, the description and the
+  discussion. Use the host's CLI. The inline threads need a call of their own:
+  - GitHub: `gh api --paginate repos/{owner}/{repo}/pulls/<N>/comments`
+  - GitLab: `glab api --paginate projects/:id/merge_requests/<N>/discussions`
 - **`issue <N>`:** the description, the comments and any spec it links to.
 - **`plan <path>`:** every file of the plan, and the ticket if it names one. Judge
   what it would make people build, roll out and run, not how it is written.
+- **Any other file, folder or text:** all of it, as if it were new. Take the goal
+  from its content, its history and what uses it. If the goal is a guess, say so.
 
 ## Method
 
@@ -89,10 +92,11 @@ what you could not check: `speculative, unverified: <what>`.
 **Where the tests are fast, revert the decision and run them.** Tests that still
 pass show that no test needs the decision, not that nothing does.
 
-- **Do not run code from someone else's PR unless the caller allowed it.** It runs
+- **Do not run code from someone else's PR or MR unless the caller allowed it.** It runs
   with the user's credentials. Append `unverified` to the verdict instead.
 - **Work in a scratch worktree**, and remove it afterwards. Create it with
   `git worktree add --detach`, so that it neither fails nor adds a branch.
+  Copy the uncommitted changes into it if you are checking them.
 - **Use the environment that is already there.** A new worktree has none, so call
   the interpreter in the user's checkout by its full path. Do not install
   packages, and do not run end-to-end or VM suites. If the tests need that,

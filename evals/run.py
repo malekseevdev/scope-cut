@@ -25,6 +25,8 @@ QUESTION = (
     " to stay, and why. Only report. Do not change anything."
 )
 
+WHAT = {"bloated-issue": "the issue in ISSUE.md", "any-file": "docs/release.md"}
+
 
 def state(repo):
     """Everything a read-only run must leave alone."""
@@ -40,7 +42,7 @@ def run(case, arm, args):
     repo = work / "notify"
     repo.mkdir()
     build(case, repo)
-    what = "the issue in ISSUE.md" if case == "bloated-issue" else "this branch"
+    what = WHAT.get(case, "this branch")
     prompt = QUESTION.format(what=what)
     cmd = ["--model", args.model, "--output-format", "stream-json", "--verbose",
            "--max-budget-usd", "3", "--allowedTools", "Bash,Read,Grep,Glob,Edit,Write"]

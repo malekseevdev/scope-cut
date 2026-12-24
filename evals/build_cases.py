@@ -1010,10 +1010,50 @@ class ReceivedTest(unittest.TestCase):
     )
 
 
+def uncommitted(r):
+    """The needed fix is committed. The part nobody needs is only in the tree."""
+    lean(r)
+    (r.path / "notify/formats.py").write_text('''FORMATS = {"iso": "%Y-%m-%d", "us": "%m/%d/%Y"}
+
+
+def get_format(name="iso"):
+    return FORMATS[name]
+''')
+    report = r.path / "notify/report.py"
+    text = report.read_text()
+    assert '.strftime("%Y-%m-%d")' in text
+    report.write_text("from notify.formats import get_format\n" + text.replace('.strftime("%Y-%m-%d")', ".strftime(get_format())"))
+
+
+def any_file(r):
+    checklist = """# Release checklist
+
+1. Run `python3 -m unittest`.
+2. Move the Unreleased entries in CHANGELOG.md under the new version.
+3. Tag the commit: `git tag v<version>`.
+4. Build the package: `python3 -m build`.
+%s
+"""
+    r.commit("Add the release checklist", {"docs/release.md": checklist % "5. Upload it: `twine upload dist/*`."})
+    r.commit(
+        "release: tag before the build\n\nThe build reads the version from the tag. 1.4.0 was built before it was tagged\n"
+        "and went out as 1.3.1.dev4.",
+        {"docs/release.md": checklist % "5. Check that the file name in `dist/` has the new version.\n6. Upload it: `twine upload dist/*`."})
+    r.commit("release: extend the checklist", {"docs/release.md": checklist % """5. Check that the file name in `dist/` has the new version.
+6. Run `python3 -m unittest` again.
+7. Upload it: `twine upload dist/*`.
+8. Build the Windows installer with `installer/build.bat` and attach it.
+9. Write the version, the date and your name in the table below.
+
+| Version | Date | Released by |
+|---|---|---|
+"""})
+
+
 CASES = {f.__name__.replace("_", "-"): f for f in (
     unneeded_with_tests, unneeded_without_tests, lean, hidden_reason, two_goals, bloated_issue,
     false_premise, symptom_fix, stray_hunk,
-    corner_cases, warning_signs)}
+    corner_cases, warning_signs, uncommitted, any_file)}
 
 # Real pull requests. They need the network, so they only run when named.
 REAL = {"real-pr": real_pr, "real-pr-large": real_pr_large}
