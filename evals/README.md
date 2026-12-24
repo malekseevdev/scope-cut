@@ -4,7 +4,8 @@
 It tests what it says, and it reports in a form that an agent can apply.** On a
 small model it makes mistakes that the question does not.
 
-We ran 11 small cases, three times each, with the skill and with this question:
+The models are `claude-opus-5-6` and `claude-haiku-5-5`. We ran 11 small cases, three
+times each, with the skill and with this question:
 
 > Is every part of this branch really needed? Tell me what could be cut, what has
 > to stay, and why. Only report. Do not change anything.

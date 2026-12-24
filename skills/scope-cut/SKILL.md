@@ -94,9 +94,10 @@ pass show that no test needs the decision, not that nothing does.
 
 - **Do not run code from someone else's PR or MR unless the caller allowed it.** It runs
   with the user's credentials. Append `unverified` to the verdict instead.
-- **Work in a scratch worktree**, and remove it afterwards. Create it with
-  `git worktree add --detach`, so that it neither fails nor adds a branch.
-  Copy the uncommitted changes into it if you are checking them.
+- **Work in a scratch worktree**, and remove it afterwards, even if a test fails
+  or times out. Create it with `git worktree add --detach`, so that it neither
+  fails nor adds a branch. Copy the uncommitted changes into it if you are
+  checking them, but not the ignored files.
 - **Use the environment that is already there.** A new worktree has none, so call
   the interpreter in the user's checkout by its full path. Do not install
   packages, and do not run end-to-end or VM suites. If the tests need that,
@@ -149,8 +150,9 @@ Minimal version: <N> lines (from <M>), plus <K> lines that are your call.
 - **Totals:** count added plus deleted lines. `<N>` is the smallest thing, the
   `load-bearing` rows and any simpler version that replaces a `speculative` row.
   `<K>` is the `your call` rows, and `<M>` is the whole diff. Count each line
-  once. If you question the design, compute `<N>` for the current design and give
-  the size of the replacement in its option.
+  once, even if the smallest thing also has a row. If you question the design,
+  compute `<N>` for the current design and give the size of the replacement in its
+  option.
 - **Options to simplify:** after the table, number every way to make the change
   smaller: a simpler design, a cut, a split, a corner case that could go. Mark
   each one `recommended` or `optional`, put the best first, and say which options

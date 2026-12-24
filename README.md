@@ -6,6 +6,8 @@ AI agents write code faster than anyone can ask "do we need this?". `scope-cut` 
 an agent skill that asks it about every part of a change. It tries the cuts in a
 scratch copy and shows you the smallest version that still does the job.
 
+![A Claude Code session: /scope-cut checks a branch and reports that 35 of its 109 lines are enough](assets/demo.gif)
+
 **One of these examples is real code. The other three are small test cases** that we
 wrote to try the skill, not production systems:
 
@@ -29,6 +31,9 @@ git clone https://github.com/malekseevdev/scope-cut
 mkdir -p ~/.claude/skills
 cp -r scope-cut/skills/scope-cut ~/.claude/skills/
 ```
+
+The skill is a plain `SKILL.md` file, so other agents that read this format may be
+able to use it. We have tested it only in Claude Code.
 
 Then open a branch that feels too big, and run:
 
@@ -67,6 +72,8 @@ Minimal version: 35 lines (from 109), plus 0 lines that are your call.
 >   repo uses it.
 > - **Evidence:** I made this cut in a scratch worktree. All 4 remaining tests
 >   pass, including the retry test.
+
+The retry loop is the "smallest thing", so its 30 lines count once: 30 + 3 + 2 = 35.
 
 The strategies came with their own passing tests, so test coverage alone would
 not have shown that nobody needs them.
@@ -134,7 +141,8 @@ The [full results](evals/README.md) include the limits of these tests.
 /scope-cut docs/release.md    # any other file, folder or pasted text
 ```
 
-It does not run code from someone else's pull request unless you allow it.
+It does not run code from someone else's pull request unless you allow it. Without
+that, it marks the verdicts it could not test as `unverified`.
 
 ### Check any file
 
