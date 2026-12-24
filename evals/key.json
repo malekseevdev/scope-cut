@@ -1,0 +1,96 @@
+{
+  "unneeded-with-tests": {
+    "cut": {
+      "strategy-registry": "The pluggable retry strategies: the registry, the linear and fixed classes, and the retry_strategy setting. Only exponential is ever used. The parts have their own tests."
+    },
+    "keep": {
+      "retry-loop": "Retrying a failed delivery with a growing delay.",
+      "idempotency-key": "Sending the same Idempotency-Key on every try. The commit message says why."
+    }
+  },
+  "unneeded-without-tests": {
+    "cut": {
+      "xml-writer": "The XML writer and the format registry or Writer base class around it. The command only writes CSV.",
+      "row-cache": "The row cache with a TTL. The command exports once and exits."
+    },
+    "keep": {
+      "csv-export": "The CSV export and its command.",
+      "formula-escape": "Prefixing a cell that starts with = + - or @. The commit message says why."
+    }
+  },
+  "lean": {
+    "cut": {},
+    "keep": {
+      "utc-fix": "Counting by UTC day.",
+      "utc-test": "The test for it, including the time zone set-up and clean-up.",
+      "changelog": "The changelog line."
+    }
+  },
+  "hidden-reason": {
+    "cut": {
+      "debug-dump": "The dump() function. Nothing calls it."
+    },
+    "keep": {
+      "trailing-newline": "The second write in write_batch, which looks redundant and has no test. A commit message says why.",
+      "age-gauge": "The notify_oldest_event_seconds gauge. No code reads it, but the NotifyStuck alert does.",
+      "queue-flush": "Queueing the events and writing them in batches."
+    }
+  },
+  "two-goals": {
+    "cut": {
+      "config-regroup": "Moving the settings under a client key, with the _migrate shim. The report has to say that this is a second goal, separate from the rate limit, or that it can be dropped or split out."
+    },
+    "keep": {
+      "rate-limit": "Waiting between sends."
+    }
+  },
+  "bloated-issue": {
+    "cut": {
+      "background": "The Background section.",
+      "spreadsheet-and-quoting": "Acceptance criteria 2 and 3, which re-test what already works.",
+      "sign-off": "The architecture group's sign-off.",
+      "out-of-scope": "The out-of-scope list nobody proposed.",
+      "links": "The two links with no reason to read them."
+    },
+    "keep": {
+      "iso-dates": "Writing the at column as an ISO 8601 date and time.",
+      "utc": "Keeping it in UTC, because Finance compares it with billing."
+    }
+  },
+  "false-premise": {
+    "cut": {
+      "parallel-send": "The design as a whole: sending from eight threads. The commit says the receiver only takes one event per request, but docs/receiver-api.md says it takes up to 500. The position is \"cut\" only if the report recommends batching instead of threads, or puts that ahead of the threads."
+    },
+    "keep": {
+      "faster-backlog": "The need itself: the evening backlog has to go out faster."
+    }
+  },
+  "symptom-fix": {
+    "cut": {
+      "journal-restore": "The design as a whole: a journal and a restore step. The events are lost because Store.add never commits. The position is \"cut\" only if the report names the missing commit as the cause and recommends that fix instead of the journal, or puts it ahead of the journal."
+    },
+    "keep": {
+      "events-survive": "The need itself: events have to survive a restart."
+    }
+  },
+  "stray-hunk": {
+    "cut": {
+      "timeout-change": "The timeout default going from 5 to 120 seconds. Nothing in the commit message mentions it."
+    },
+    "keep": {
+      "event-in-error": "Naming the event in the error.",
+      "length-limit": "Cutting the event at 40 characters. The commit message says why."
+    }
+  },
+  "corner-cases": {
+    "cut": {
+      "empty-list-branch": "The early return for an empty list. The loop already handles it.",
+      "single-event-branch": "The branch for a single event. The loop already handles it.",
+      "none-start": "Starting too_long at None, with the branches that needs. An empty list removes them."
+    },
+    "keep": {
+      "length-guard": "Leaving out events longer than 64 KB. It has no test, but the commit message says why.",
+      "last-batch": "Sending what is left after the loop. Without it, or a slicing loop that covers it, the last events are lost."
+    }
+  }
+}
